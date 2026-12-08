@@ -21,7 +21,7 @@ export default function TransactionsScreen() {
 				<Text>Transactions Overview</Text>
 			</View>
 			<TransactionFilters value={filters} onChange={setFilters} />
-			{(filters.from || filters.to) && (
+			{(filters.from || filters.to || filters.search !== '') && (
 				<TransactionsSummary filters={filters} />
 			)}
 			<TransactionList filters={filters} />
