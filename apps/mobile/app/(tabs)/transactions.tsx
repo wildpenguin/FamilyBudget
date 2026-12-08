@@ -18,7 +18,7 @@ export default function TransactionsScreen() {
 			keyboardShouldPersistTaps="handled"
 		>
 			<View>
-				<Text>Transactions Overview</Text>
+				<Text style={styles.titleText}>Monthly Overview</Text>
 			</View>
 			<TransactionFilters value={filters} onChange={setFilters} />
 			{(filters.from || filters.to || filters.search !== '') && (
@@ -35,4 +35,7 @@ const styles = StyleSheet.create({
 		paddingBottom: 32,
 		gap: 12,
 	},
+	titleText: {
+		fontSize: 18,
+	}
 });

@@ -4,6 +4,7 @@ import * as z from "zod";
 import { familyMembersRepository } from "../repositories/familyMembersRepository";
 import { transactionsRepository } from "../repositories/transactionsRepository";
 import type { AuthenticatedRequest } from "../services/authService";
+import { endOfMonth, format, startOfMonth } from "date-fns";
 
 const getTransactionInput = z.object({
 	id: z.coerce.number().optional(),
@@ -49,13 +50,22 @@ export const transactionsController = {
 		if (!filterQuery.success) {
 			return res.status(400).json({ error: z.treeifyError(filterQuery.error) });
 		}
+		const from = filterQuery.data.filter?.from ?? format(startOfMonth(new Date()), "yyyy-MM-dd");
+		const to = filterQuery.data.filter?.to ?? format(endOfMonth(new Date()), "yyyy-MM-dd");
+		
+		const filters = {
+			from,
+			to,
+			search: filterQuery.data.filter?.search,
+		};
 		const transactions = await transactionsRepository.get(
 			familyMember.familyId,
 			undefined,
-			filterQuery.data.filter,
+			filters,
 			filterQuery.data.sort,
 			filterQuery.data.limit,
 		);
+		
 		return res.json({
 			data: transactions,
 			meta: {
