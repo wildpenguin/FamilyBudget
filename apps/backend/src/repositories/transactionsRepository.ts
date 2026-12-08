@@ -2,7 +2,7 @@ import type {
 	InputTransactionsType,
 	UpdateTransactionType,
 } from "@ourbudget/shared";
-import { and, asc, desc, eq, gte, like, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, like, lte, or, sql } from "drizzle-orm";
 import { db } from "../db";
 import { categories } from "../db/schema/categories";
 import { transactions } from "../db/schema/transactions";
@@ -40,7 +40,11 @@ function buildFilterConditions(familyId: number, filter?: TransactionsFilter) {
 		conditions.push(eq(transactions.type, filter.type));
 	}
 	if (filter?.search) {
-		conditions.push(like(transactions.description, `%${filter.search}%`));
+		const searchCondition = or(
+			like(transactions.description, `%${filter.search}%`),
+			like(categories.name, `%${filter.search}%`),
+		);
+		if (searchCondition) conditions.push(searchCondition);
 	}
 
 	return conditions;
@@ -117,8 +121,8 @@ export const transactionsRepository = {
 		const results = await db
 			.select()
 			.from(transactions)
-			.where(and(...conditions))
 			.leftJoin(categories, eq(categories.id, transactions.categoryId))
+			.where(and(...conditions))
 			.orderBy(sortFn(transactions.date))
 			.limit(pageSize);
 

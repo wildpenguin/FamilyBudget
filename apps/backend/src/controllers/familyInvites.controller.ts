@@ -42,7 +42,7 @@ export const FamilyInvitesController = {
 		if (!params.success) {
 			return res.status(400).json({ data: "Missing token information" });
 		}
-		console.log("moohahahaha");
+		
 		try {
 			await familyInviteService.acceptInvite(params.data.token);
 			return res.json({ data: "success" });
