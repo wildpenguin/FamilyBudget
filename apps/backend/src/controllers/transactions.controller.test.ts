@@ -44,6 +44,7 @@ describe("GET /api/transactions", () => {
 		const family = await createFamily("Txn list family");
 		await createFamilyMember(family.id, user.id);
 		const [category] = await createCategory("Salary", family.id, "income");
+		const [expenseCat] = await createCategory("Groceries", family.id, "expense");
 		await createTransaction(
 			family.id,
 			category.id,
@@ -60,6 +61,14 @@ describe("GET /api/transactions", () => {
 			"income",
 			user.id,
 		);
+		await createTransaction(
+			family.id,
+			expenseCat.id,
+			"Milk",
+			54000,
+			"expense",
+			user.id,
+		);
 		const token = await loginAs("txn-list@test.com");
 
 		const res = await request(app)
@@ -67,10 +76,20 @@ describe("GET /api/transactions", () => {
 			.set("Authorization", `Bearer ${token}`);
 
 		expect(res.status).toBe(200);
-		expect(res.body.meta.total).toBe(2);
+		expect(res.body.meta.total).toBe(3);
 		expect(
-			res.body.data.map((t: { description: string }) => t.description).sort(),
-		).toEqual(["Bonus", "Paycheck"]);
+			res.body.data.map((t: {transactions: {description : string }}) => t.transactions.description).sort(),
+		).toEqual(["Bonus", "Milk", "Paycheck"]);
+
+		const res2 = await request(app)
+			.get("/api/transactions?filter[type]=expense")
+			.set("Authorization", `Bearer ${token}`);
+
+		expect(res2.status).toBe(200);
+		expect(res2.body.meta.total).toBe(1);
+		expect(
+			res2.body.data.map((t: {transactions: {description : string }}) => t.transactions.description).sort(),
+		).toEqual(["Milk"]);
 	});
 });
 

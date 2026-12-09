@@ -57,6 +57,7 @@ export const transactionsController = {
 			from,
 			to,
 			search: filterQuery.data.filter?.search,
+			type: filterQuery.data.filter?.type,
 		};
 		const transactions = await transactionsRepository.get(
 			familyMember.familyId,

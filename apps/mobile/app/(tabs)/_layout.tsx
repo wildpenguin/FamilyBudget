@@ -1,8 +1,9 @@
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import { StyleSheet, View } from "react-native";
 import { Icon } from "react-native-paper";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAddSheet } from "../../src/shared/context/AddSheetContext";
+import { useAuth } from "../../src/shared/context/AuthContext";
 
 const ACTIVE_COLOR = "#2b78d6";
 const INACTIVE_COLOR = "#9aa0ab";
@@ -25,6 +26,13 @@ function TabIcon({ source, color, size, focused }: TabIconProps) {
 export default function TabsLayout() {
 	const { openAddSheet } = useAddSheet();
 	const insets = useSafeAreaInsets();
+	const { isAuthenticated, isLoading } = useAuth();
+
+	// Kicks the user to login as soon as AuthContext clears the session
+	// (e.g. apiFetch got a 401 for an expired token).
+	if (!isLoading && !isAuthenticated) {
+		return <Redirect href="/(auth)/login" />;
+	}
 
 	return (
 		<Tabs
