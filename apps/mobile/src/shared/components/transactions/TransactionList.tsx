@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
 	ActivityIndicator,
@@ -9,6 +10,7 @@ import {
 import { useAppTheme } from "../../theme";
 import { formatDateOnly } from "../../utils/dates";
 import { centsToDollars } from "../../utils/money";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { useDeleteTransaction, useTransactions } from "./transactions";
 import type { Transaction, TransactionFilters } from "./types";
 
@@ -19,7 +21,7 @@ interface Props {
 
 interface RowProps {
 	item: Transaction;
-	onDelete: (id: number) => void;
+	onDelete: (transaction: Transaction) => void;
 	onEdit?: (transaction: Transaction) => void;
 	deleting: boolean;
 }
@@ -81,7 +83,7 @@ function TransactionRow({ item, onDelete, onEdit, deleting }: RowProps) {
 				<IconButton
 					icon="trash-can-outline"
 					size={18}
-					onPress={() => onDelete(transactions.id)}
+					onPress={() => onDelete(item)}
 					disabled={deleting}
 				/>
 			</View>
@@ -93,6 +95,14 @@ export default function TransactionList({ filters, onEditTransaction }: Props) {
 	const { data = [], isLoading, isError } = useTransactions(filters);
 
 	const deleteMutation = useDeleteTransaction();
+	const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
+
+	function confirmDelete(): void {
+		if (!pendingDelete) return;
+		deleteMutation.mutate(pendingDelete.transactions.id, {
+			onSettled: () => setPendingDelete(null),
+		});
+	}
 
 	if (isLoading) {
 		return (
@@ -126,11 +136,31 @@ export default function TransactionList({ filters, onEditTransaction }: Props) {
 				<TransactionRow
 					key={item.transactions.id}
 					item={item}
-					onDelete={(id) => deleteMutation.mutate(id)}
+					onDelete={setPendingDelete}
 					onEdit={onEditTransaction}
-					deleting={deleteMutation.isPending}
+					deleting={
+						deleteMutation.isPending &&
+						deleteMutation.variables === item.transactions.id
+					}
 				/>
 			))}
+
+			<ConfirmDialog
+				visible={pendingDelete !== null}
+				title="Delete transaction?"
+				message={
+					pendingDelete
+						? `Delete "${pendingDelete.transactions.description}" (${
+								pendingDelete.transactions.type === "income" ? "+" : "-"
+							}$${centsToDollars(pendingDelete.transactions.amountCents)}, ${formatDateOnly(
+								pendingDelete.transactions.date,
+							)})?`
+						: ""
+				}
+				onConfirm={confirmDelete}
+				onDismiss={() => setPendingDelete(null)}
+				isLoading={deleteMutation.isPending}
+			/>
 		</View>
 	);
 }

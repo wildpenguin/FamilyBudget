@@ -1,5 +1,5 @@
 import type { InputTransactionsType } from "@ourbudget/shared";
-import { format } from "date-fns";
+import { format, parse } from "date-fns";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
@@ -17,34 +17,61 @@ import {
 	en,
 	registerTranslation,
 } from "react-native-paper-dates";
-import { dollarsToCents } from "../../utils/money";
+import { centsToDollars, dollarsToCents } from "../../utils/money";
 import { useCategoriesQuery } from "../categories/useCategories";
+import type { TransactionType } from "./types";
 
-type ExpenseFormProps = {
-	onSave: (input: InputTransactionsType) => void;
-	isSaving: boolean;
-};
 registerTranslation("en", en);
 
-export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
+export type TransactionFormValues = {
+	amountCents: number;
+	categoryId: number;
+	date: string; // YYYY-MM-DD
+	description: string;
+};
+
+type TransactionFormProps = {
+	type: TransactionType;
+	onSave: (input: InputTransactionsType) => void;
+	isSaving: boolean;
+	// When given, the form edits these values instead of starting empty, and
+	// keeps them after saving instead of resetting for the next entry.
+	initialValues?: TransactionFormValues;
+	submitLabel?: string;
+};
+
+// The date picker needs a Date; parse as a local calendar date so it
+// isn't shifted by the timezone the way `new Date("2026-12-03")` would be.
+function toDate(value?: string): Date {
+	return value ? parse(value, "yyyy-MM-dd", new Date()) : new Date();
+}
+
+export function TransactionForm({
+	type,
+	onSave,
+	isSaving,
+	initialValues,
+	submitLabel = `Save ${type}`,
+}: TransactionFormProps) {
 	const theme = useTheme();
 	const categoriesQuery = useCategoriesQuery();
-	const expenseCategories = (categoriesQuery.data ?? []).filter(
-		(category) => category.type === "expense",
+	const categories = (categoriesQuery.data ?? []).filter(
+		(category) => category.type === type,
 	);
 
-	const [amountText, setAmountText] = useState("");
-	const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
-		null,
+	const [amountText, setAmountText] = useState(
+		initialValues ? String(centsToDollars(initialValues.amountCents)) : "",
 	);
-	const [date, setDate] = useState<Date>(new Date());
-	const [note, setNote] = useState("");
+	const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
+		initialValues?.categoryId ?? null,
+	);
+	const [date, setDate] = useState<Date>(toDate(initialValues?.date));
+	const [note, setNote] = useState(initialValues?.description ?? "");
 	const [menuVisible, setMenuVisible] = useState(false);
 	const [touched, setTouched] = useState(false);
 
 	const selectedCategory =
-		expenseCategories.find((category) => category.id === selectedCategoryId) ??
-		null;
+		categories.find((category) => category.id === selectedCategoryId) ?? null;
 	const parsedAmount = Number(amountText);
 	const isAmountValid =
 		amountText.trim().length > 0 &&
@@ -63,16 +90,18 @@ export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
 			amountCents: dollarsToCents(parsedAmount),
 			categoryId: selectedCategory.id,
 			date: format(date, "yyyy-MM-dd"),
-			description: note.trim().length > 0 ? note.trim() : "",
-			type: "expense",
+			description: note.trim(),
+			type,
 			status: "actual",
 		});
 
-		setAmountText("");
-		setSelectedCategoryId(null);
-		setDate(new Date());
-		setNote("");
-		setTouched(false);
+		if (!initialValues) {
+			setAmountText("");
+			setSelectedCategoryId(null);
+			setDate(new Date());
+			setNote("");
+			setTouched(false);
+		}
 	}
 
 	return (
@@ -126,7 +155,7 @@ export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
 					</TouchableRipple>
 				}
 			>
-				{expenseCategories.map((category) => (
+				{categories.map((category) => (
 					<Menu.Item
 						key={category.id}
 						title={category.name}
@@ -136,8 +165,8 @@ export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
 						}}
 					/>
 				))}
-				{expenseCategories.length === 0 && (
-					<Menu.Item title="No expense categories yet" disabled />
+				{categories.length === 0 && (
+					<Menu.Item title={`No ${type} categories yet`} disabled />
 				)}
 			</Menu>
 			<HelperText type="error" visible={showCategoryError}>
@@ -149,7 +178,7 @@ export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
 					locale="en"
 					label="When"
 					value={date}
-					onChange={(d) => setDate(d)}
+					onChange={(d) => d && setDate(d)}
 					inputMode="start"
 				/>
 			</View>
@@ -171,7 +200,7 @@ export function ExpenseForm({ onSave, isSaving }: ExpenseFormProps) {
 				style={styles.saveButton}
 				contentStyle={styles.saveButtonContent}
 			>
-				Save expense
+				{submitLabel}
 			</Button>
 		</View>
 	);
@@ -194,15 +223,6 @@ const styles = StyleSheet.create({
 		flexDirection: "row",
 		alignItems: "center",
 		justifyContent: "space-between",
-	},
-	dateRow: {
-		marginTop: 4,
-		marginBottom: 4,
-	},
-	dateValueGroup: {
-		flexDirection: "row",
-		alignItems: "center",
-		gap: 6,
 	},
 	noteInput: {
 		marginTop: 4,

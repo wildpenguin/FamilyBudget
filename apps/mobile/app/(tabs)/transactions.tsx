@@ -1,3 +1,4 @@
+import { router } from "expo-router";
 import React, { useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import TransactionFilters from "../../src/shared/components/transactions/TransactionFilters";
@@ -21,10 +22,15 @@ export default function TransactionsScreen() {
 				<Text style={styles.titleText}>Monthly Overview</Text>
 			</View>
 			<TransactionFilters value={filters} onChange={setFilters} />
-			{(filters.from || filters.to || filters.search !== '') && (
+			{(filters.from || filters.to || filters.search !== "") && (
 				<TransactionsSummary filters={filters} />
 			)}
-			<TransactionList filters={filters} />
+			<TransactionList
+				filters={filters}
+				onEditTransaction={(transaction) =>
+					router.push(`/edit/${transaction.transactions.id}`)
+				}
+			/>
 		</ScrollView>
 	);
 }
@@ -37,5 +43,5 @@ const styles = StyleSheet.create({
 	},
 	titleText: {
 		fontSize: 18,
-	}
+	},
 });

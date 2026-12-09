@@ -20,6 +20,7 @@ export const UpdateTransactionInput = TransactionsInput.pick({
 	type: true,
 	description: true,
 	status: true,
+	date: true,
 })
 	.partial()
 	.refine(
